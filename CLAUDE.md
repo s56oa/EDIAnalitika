@@ -21,6 +21,17 @@ Chart.js 4.4.1 is bundled inline. External dependencies:
 - **Google Fonts** – Space Mono + DM Sans (non-blocking, system fallback)
 - **Chart.js CDN** – only in the exported interactive HTML
 
+## Tests
+
+```bash
+node run_tests.js             # pure functions, extracted from the HTML with extractFn()
+python3 run_browser_tests.py  # tests.html in headless Chrome: rendering, exports, narrow screen
+```
+
+Both run in GitHub Actions (`.github/workflows/tests.yml`) on every push and pull request. Functions used by the interactive export must be listed in `fns` in `exportHTMLInteractive()`. `extractFn()` is a simple scanner: avoid apostrophes in comments and spaces around `/` inside functions that it extracts.
+
+On a version bump update `APP_VERSION`, the static version badge, `index.html` (`?v=`), both test files and `CHANGELOG.md`.
+
 ## Architecture
 
 Everything lives in a single HTML file, divided into clearly delimited JS sections marked with `// ═══ SECTION NAME ═══`.
@@ -35,19 +46,19 @@ LocalStorage → loadStoredLog(i) → parseEDI() → render()
 
 1. **`parseEDI(text)`** — splits on `[QSORecords` section; each semicolon-delimited line becomes a `qso` object `{call, mode, wwl, dist, hh, mi, dd, mm, yy, ...}`. Header key=value pairs go into `header{}`. Mode integers are EDI codes: 0/blank=not stated, 1=SSB, 2=CW, 3=SSB/CW, 4=CW/SSB, 5=AM, 6=FM, 7=RTTY/MGM, 8=SSTV, 9=ATV. Header lines are read only before the first section after `[REG1TEST;1]`, so `[Remarks]` text cannot overwrite them. Records with an invalid date or time are skipped with a warning.
 
-2. **`render(data)`** — called with `{header, qsos}`. Enriches QSOs with azimuth/distance from home locator (`header['pwwlo']`), sorts chronologically, calls `markDupes(qsos, _dupeMode)`, then builds all visualisations. Stores the last data in `_lastRenderData` so language switching can re-render without re-parsing. `valid = qsos.filter(q => q.dist > 0 && !q.isDupe)` — the base for all metrics and charts.
+2. **`render(data)`** — called with `{header, qsos}`. Enriches QSOs with azimuth/distance from home locator (`header['pwwlo']`), sorts chronologically, calls `markDupes(qsos, _dupeMode)`, then builds all visualisations. Stores the last data in `_lastRenderData` so language switching can re-render without re-parsing. `valid = qsos.filter(q => q.dist > 0 && !q.isDupe)` — the base for points, squares, countries and most charts (see Charts).
 
 3. **`markDupes(qsos, mode)`** — marks duplicate QSOs in chronological order. `mode='call'` (default): key is callsign only; `mode='call+mode'`: key is `call\x00mode`. Sets `q.isDupe = true` on all but the first occurrence with a valid locator. Must be called after chronological sort.
 
 4. **Locator math** — `locToLatLon(loc)` converts 6-char Maidenhead locator to lat/lon. `bearing()` and `haversine()` compute azimuth and great-circle distance. `haversine()` returns a raw float (no rounding); `iaruDistance()` applies the IARU Region 1 formula (111.2 km per degree, truncate, +1; same locator = 1). There is no fallback home locator: without a valid `PWWLo` a warning is shown and distances are 0.
 
-4. **Country prefix table** — `PFX` array of `[RegExp, 'XX (COUNTRY)']` pairs, order-sensitive (more specific prefixes first, e.g. `HB0` before `HB`). `getCountry(call)` strips portable suffix before matching.
+5. **Country prefix table** — `PFX` array of `[RegExp, 'XX (COUNTRY)']` pairs, order-sensitive (more specific prefixes first, e.g. `HB0` before `HB`). `getCountry(call)` strips portable suffix before matching.
 
-5. **Charts** — Chart.js instances stored in `charts{}` object, destroyed on reload via `destroyCharts()`. Custom canvas compass (`compassCanvas`) drawn with raw 2D API. All charts use `valid` QSOs only.
+6. **Charts** — Chart.js instances stored in `charts{}` object, destroyed on reload via `destroyCharts()`. Custom canvas compass (`compassCanvas`) drawn with raw 2D API. Charts use `valid` QSOs, except hourly activity and mode breakdown, which show all QSOs including duplicates.
 
-6. **SVG map** — Mercator projection covering lon -12..42, lat 34..72. Country outlines baked in as `EU_SVG_PATHS` array (Natural Earth data). Zoom/pan state in `_vx, _vy, _vz`. Data layer (`#dataLayer`) rebuilt on color-mode change; base layer (`#baseLayer`) built once. Three coloring modes: distance, QSO count, SSB/CW mode.
+7. **SVG map** — Mercator projection covering lon -12..42, lat 34..72. Country outlines baked in as `EU_SVG_PATHS` array (Natural Earth data). Zoom/pan state in `_vx, _vy, _vz`. Data layer (`#dataLayer`) rebuilt on color-mode change; base layer (`#baseLayer`) built once. Three coloring modes: distance, QSO count, mode (`modeRGB()` per EDI mode code).
 
-7. **PNG export** — `exportPNG(id)` handles three element types: Chart.js `<canvas>` (straightforward), `<svg>` map (serialize → base64 → Image → canvas), and the country bars `<div>` (re-draw manually onto canvas since `foreignObject` is unreliable).
+8. **PNG export** — `exportPNG(id)` handles three element types: Chart.js `<canvas>` (straightforward), `<svg>` map (serialize → base64 → Image → canvas), and the country bars `<div>` (re-draw manually onto canvas since `foreignObject` is unreliable).
 
 ### I18N
 
@@ -73,7 +84,7 @@ Key `ediLogHistory` holds a JSON array of up to `MAX_LOGS=5` entries `{text, nam
 ## EDI format notes
 
 REG1TEST EDI v1 fields used:
-- Header: `PCal` (callsign), `TName` (contest name), `PBand` (band), `PWWLo` (own locator), `PSect` (section), `MOpe1` (operators), `CQSOp` (declared points — read but not used; app always computes from valid QSOs), `CWWLs` (locator multipliers — read but not used; app always computes from valid QSOs), `CDXCs` (DXCC count — read but not used; app always computes from valid QSOs), `SPOWe` (TX power), `SAnte` (antenna), `TDate`
+- Header: `PCall` (callsign), `TName` (contest name), `PBand` (band), `PWWLo` (own locator), `PSect` (section), `MOpe1` (operators), `SPowe` (TX power), `SAnte` (antenna), `TDate`. Declared totals (`CQSOP`, `CWWLs`, `CDXCs`) are ignored; the app always computes from valid QSOs
 - QSO record columns (0-based): `[0]`date YYMMDD, `[1]`time HHMM, `[2]`callsign, `[3]`mode, `[5]`sent serial, `[7]`received serial, `[9]`worked WWL, `[10]`distance km
 
 ## Style conventions
