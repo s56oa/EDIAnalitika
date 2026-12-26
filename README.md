@@ -75,7 +75,7 @@ Tipične vrednosti iz glave, ki jih aplikacija prebere:
 
 ### Testiranje
 
-Testi pokrivajo vse čiste funkcije logike (brez DOM): `parseEDI`, `locToLatLon`, `haversine`, `bearing`, `getCountry`, `escapeHTML`, `modeName`, `mapThemeColors`, `exportCSV`, `markDupes`, `formatLogTime`, `getLogHistory`, `saveLogToStorage`, `clearStoredLog`, razvrščanje QSO tabele — skupaj 201 testnih primerov v CLI.
+Testi pokrivajo vse čiste funkcije logike (brez DOM): `parseEDI`, `locToLatLon`, `haversine`, `bearing`, `getCountry`, `escapeHTML`, `modeName`, `mapThemeColors`, `exportCSV`, `markDupes`, `formatLogTime`, `getLogHistory`, `saveLogToStorage`, `clearStoredLog`, razvrščanje QSO tabele — skupaj 279 testnih primerov v CLI.
 
 **V brskalniku** (`tests.html`) — zahteva lokalni strežnik zaradi same-origin politike iframma:
 ```bash
@@ -157,7 +157,7 @@ Key EDI header fields read by the application:
 | `MOpe1` | Operators (semicolon-separated) |
 | `CQSOp` | Declared points |
 
-QSO record columns (0-based): `[0]` date YYMMDD, `[1]` time HHMM, `[2]` callsign, `[3]` mode (1=SSB, 2=CW, 3=FM), `[9]` worked locator, `[10]` distance km.
+QSO record columns (0-based): `[0]` date YYMMDD, `[1]` time HHMM, `[2]` callsign, `[3]` mode (0/blank=not stated, 1=SSB, 2=CW, 3=SSB/CW, 4=CW/SSB, 5=AM, 6=FM, 7=RTTY/MGM, 8=SSTV, 9=ATV), `[9]` worked locator, `[10]` distance km.
 
 ### Technical Details
 
@@ -172,7 +172,7 @@ The application includes a built-in prefix table covering all European DXCC enti
 
 ### Testing
 
-Tests cover all pure logic functions (no DOM): `parseEDI`, `locToLatLon`, `haversine`, `bearing`, `getCountry`, `escapeHTML`, `modeName`, `mapThemeColors`, `exportCSV`, `markDupes`, `formatLogTime`, `getLogHistory`, `saveLogToStorage`, `clearStoredLog`, QSO table sorting — 201 test cases via CLI.
+Tests cover all pure logic functions (no DOM): `parseEDI`, `locToLatLon`, `haversine`, `bearing`, `getCountry`, `escapeHTML`, `modeName`, `mapThemeColors`, `exportCSV`, `markDupes`, `formatLogTime`, `getLogHistory`, `saveLogToStorage`, `clearStoredLog`, QSO table sorting — 279 test cases via CLI.
 
 **In the browser** (`tests.html`) — requires a local server due to iframe same-origin policy:
 ```bash

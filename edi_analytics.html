@@ -140,7 +140,20 @@ header h1 { font-size: 0.9rem; color: var(--muted); font-weight: 400; margin-lef
 .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem; }
 .row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1rem; margin-bottom: 1rem; }
 .row1 { margin-bottom: 1rem; }
+.hdr-actions { margin-left: auto; display: flex; flex-wrap: wrap; gap: 8px; }
+.row1 > .card, .row2 > .card { min-width: 0; }
 @media (max-width: 900px) { .row2, .row3 { grid-template-columns: 1fr; } }
+@media (max-width: 700px) {
+  header { flex-wrap: wrap; padding: 1rem; }
+  header h1 { margin-left: 0; }
+  #app { padding: 1rem 0.75rem 2rem; }
+  .card, .contest-header { padding: 1rem; }
+  .contest-header { gap: 1rem; }
+  .contest-header > div { margin-left: 0 !important; }
+  .card-header { flex-wrap: wrap; gap: 6px; }
+  #filterInput { margin-left: 0 !important; width: 100%; }
+  #heatmapCanvas { max-width: 100%; }
+}
 
 /* ── COMPASS ─────────────────────────────── */
 #compassWrap { display: flex; justify-content: center; }
@@ -170,6 +183,7 @@ tr:hover td { background: rgba(88,166,255,0.04); }
 .ssb  { background: rgba(88,166,255,0.15); color: var(--accent); }
 .cw   { background: rgba(63,185,80,0.15);  color: var(--accent2); }
 .fm   { background: rgba(240,136,62,0.15); color: var(--accent3); }
+.oth  { background: rgba(163,113,247,0.15); color: #a371f7; }
 .dupe { background: rgba(248,81,73,0.15);  color: var(--accent4); }
 tr.qso-dupe td { opacity: 0.5; }
 .dupe-btn { font-size:10px; padding:2px 7px; background:var(--bg3); border:1px solid var(--border); border-radius:4px; color:var(--muted); cursor:pointer; transition:color 0.15s,border-color 0.15s; }
@@ -300,7 +314,7 @@ tr.qso-dupe td { opacity: 0.5; }
 
 <header>
   <div class="logo">EDI<span>//</span>LOG</div>
-  <span class="version-badge">v1.6</span>
+  <span class="version-badge">v1.8</span>
   <div id="hdrMeta" style="font-size:0.85rem;color:var(--muted);"></div>
   <h1 id="hdrTagline">radioamaterska log analitika</h1>
   <div style="display:flex;gap:4px;margin-left:1rem;align-items:center">
@@ -336,7 +350,7 @@ tr.qso-dupe td { opacity: 0.5; }
       <div style="font-size:12px;color:var(--muted)" data-i18n="labelOps">Operatorji:</div>
       <div class="op-list" id="hdrOps"></div>
     </div>
-    <div style="margin-left:auto;display:flex;gap:8px;flex-shrink:0">
+    <div class="hdr-actions">
       <button class="pdf-btn" onclick="window.print()" data-i18n="btnPrint">Natisni / PDF</button>
       <button class="pdf-btn" onclick="exportCSV()" data-i18n="btnExportCSV">Izvozi CSV</button>
       <button class="pdf-btn" onclick="exportHTML()" data-i18n="btnExportHtml">Izvozi HTML</button>
@@ -536,7 +550,7 @@ SOFTWARE.</pre>
 // ═══════════════════════════════════════
 //  I18N
 // ═══════════════════════════════════════
-const APP_VERSION = '1.7';
+const APP_VERSION = '1.8';
 document.querySelector('.version-badge').textContent = 'v' + APP_VERSION;
 
 const STRINGS = {
@@ -564,6 +578,9 @@ sl:{
   errEdi:'Datoteka mora imeti končnico .edi (REG1TEST format)',
   warnDate:'vrstica {line}: neveljaven datum "{raw}" (pričakovano LLMMDD)',
   warnMode:'vrstica {line}: neznan način dela "{raw}" — privzeto SSB',
+  warnTime:'vrstica {line}: neveljaven čas "{raw}" (pričakovano UUMM) — zveza preskočena',
+  warnHome:'Lastni lokator (PWWLo) manjka ali ni veljaven: "{raw}" — razdalj in točk ni mogoče izračunati',
+  mapModeMixed:'mešano',
   azX:'azimut (°)', azY:'razdalja (km)',
   chartTimeline:'Timeline QSO: čas vs. razdalja',
   chartCumPts:'Kumulativne točke skozi čas',
@@ -600,6 +617,9 @@ en:{
   errEdi:'File must have .edi extension (REG1TEST format)',
   warnDate:'line {line}: invalid date "{raw}" (expected YYMMDD)',
   warnMode:'line {line}: unknown mode "{raw}" — defaulted to SSB',
+  warnTime:'line {line}: invalid time "{raw}" (expected HHMM) — QSO skipped',
+  warnHome:'Own locator (PWWLo) is missing or invalid: "{raw}" — distances and points cannot be calculated',
+  mapModeMixed:'mixed',
   azX:'azimuth (°)', azY:'distance (km)',
   chartTimeline:'QSO Timeline: time vs. distance',
   chartCumPts:'Cumulative points over time',
@@ -761,7 +781,7 @@ function exportPNG(id){
   }
 
   // ── SVG map — serialize with inline styles, render via Image
-  if(el.tagName === 'SVG'){
+  if(el.tagName.toLowerCase() === 'svg'){
     const W = el.clientWidth  || 900;
     const H = el.clientHeight || 520;
     const DPR = 2;
@@ -933,8 +953,8 @@ function exportHTML() {
   const modeLegHtml = document.getElementById('modeLegend').innerHTML;
   const topHeadHtml = document.getElementById('topHead').innerHTML;
   const topBodyHtml = document.getElementById('topBody').innerHTML;
-  const allHeadHtml = document.getElementById('allHead').innerHTML;
-  const allBodyHtml = document.getElementById('allBody').innerHTML;
+  const allHeadHtml = document.getElementById('allHead').innerHTML.replace(/ onclick="[^"]*"/g, '');
+  const allBodyHtml = _allBodyHtml; // full table, regardless of the active filter
   const opsLabel    = _lang==='sl' ? 'Operatorji' : 'Operators';
   const now         = new Date().toISOString().slice(0,10);
 
@@ -988,6 +1008,9 @@ tr:last-child td{border-bottom:none;}
 .ssb{background:rgba(88,166,255,.15);color:var(--accent);}
 .cw{background:rgba(63,185,80,.15);color:var(--accent2);}
 .fm{background:rgba(240,136,62,.15);color:var(--accent3);}
+.oth{background:rgba(163,113,247,.15);color:#a371f7;}
+.dupe{background:rgba(248,81,73,.15);color:var(--accent4);}
+tr.qso-dupe td{opacity:.5;}
 .footer{font-size:11px;color:var(--muted);text-align:center;margin-top:2rem;padding-top:1rem;border-top:1px solid var(--border);}
 @media(max-width:700px){.r2{grid-template-columns:1fr;}}
 @media print{*{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;}@page{margin:10mm;}}
@@ -1181,15 +1204,6 @@ function loadStoredLog(index){
     const errBox2 = document.getElementById('errBox');
     if(errBox2) errBox2.innerHTML = '';
     render(data);
-    const warnBox = document.getElementById('warnBox');
-    if(warnBox) warnBox.innerHTML = '';
-    if(data.warnings.length && warnBox){
-      warnBox.innerHTML = data.warnings.map(w => {
-        const msg = t(w.type === 'date' ? 'warnDate' : 'warnMode')
-          .replace('{line}', w.line).replace('{raw}', escapeHTML(w.raw));
-        return `<div class="warn-toast">⚠️ ${msg}</div>`;
-      }).join('');
-    }
     saveLogToStorage(item.text, item.name, {call: data.header.pcall||'', contest: data.header.tname||''});
   }catch(err){
     const errBox = document.getElementById('errBox');
@@ -1200,6 +1214,18 @@ function loadStoredLog(index){
 // ═══════════════════════════════════════
 //  HTML INTERACTIVE EXPORT (Opcija B)
 // ═══════════════════════════════════════
+// Only header fields that the page displays: the EDI header also holds the
+// address, phone and e-mail of the entrant, which must not end up in a public file.
+function interactiveExportData(data) {
+  const keep = ['pcall','tname','tdate','pband','pwwlo','psect','mope1','spowe','sante'];
+  const header = {};
+  keep.forEach(k => { if (data.header[k] !== undefined) header[k] = data.header[k]; });
+  return { header, qsos: data.qsos, warnings: data.warnings || [] };
+}
+// JSON that is safe inside a script element (a log could contain a closing tag)
+function jsonForScript(value) {
+  return JSON.stringify(value).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
+}
 function exportHTMLInteractive() {
   const data = _lastRenderData;
   if (!data) return;
@@ -1207,15 +1233,16 @@ function exportHTMLInteractive() {
   const now = new Date().toISOString().slice(0,10);
 
   // ── Serialize data, config, paths ────────────────────────────────────
-  const embJson   = JSON.stringify(data);
-  const svgJson   = JSON.stringify(EU_SVG_PATHS);
-  const strJson   = JSON.stringify(STRINGS);
+  const embJson   = jsonForScript(interactiveExportData(data));
+  const svgJson   = jsonForScript(EU_SVG_PATHS);
+  const strJson   = jsonForScript(STRINGS);
   const pfxSrc    = 'const PFX=[\n' +
     PFX.map(([re,nm])=>`  [${re},${JSON.stringify(nm)}]`).join(',\n') + '\n];';
 
   // ── Functions via toString ────────────────────────────────────────────
   const fns = [
-    escapeHTML, locToLatLon, bearing, haversine, markDupes, getCountry, modeName, modeClass,
+    escapeHTML, locToLatLon, bearing, haversine, iaruDistance, qsoAbsMin, markDupes, getCountry,
+    modeName, modeClass, modeRGB, warningsHtml, renderWarnings,
     mercY, mX, mY, mapThemeColors, applyTransform, _zoomAt, mapZoom, mapFitBounds,
     mapFitWorked, mapFitEurope, updateGridOpacity, locSvgRect,
     distColor, qsoCountColor, modeColor, setMapColor, renderMapData,
@@ -1245,7 +1272,7 @@ function exportHTMLInteractive() {
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=DM+Sans:wght@300;400;500;600&display=swap" onload="this.onload=null;this.rel='stylesheet'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=DM+Sans:wght@300;400;500;600&display=swap"></noscript>
 <style>${css}
-#app{display:block!important;padding:1.5rem 2rem 3rem}
+#app{display:block!important}
 .footer-bar{font-size:11px;color:var(--muted);text-align:center;margin-top:2rem;padding-top:1rem;border-top:1px solid var(--border)}
 </style>
 </head>
@@ -1274,8 +1301,9 @@ function exportHTMLInteractive() {
       <div style="font-size:12px;color:var(--muted)" data-i18n="labelOps">Operatorji:</div>
       <div class="op-list" id="hdrOps"></div>
     </div>
-    <div style="margin-left:auto;display:flex;gap:8px;flex-shrink:0">
+    <div class="hdr-actions">
       <button class="pdf-btn" onclick="window.print()" data-i18n="btnPrint">Natisni / PDF</button>
+      <button class="pdf-btn" onclick="exportCSV()" data-i18n="btnExportCSV">Izvozi CSV</button>
     </div>
   </div>
   <div class="metrics" id="metrics"></div>
@@ -1391,7 +1419,7 @@ function exportHTMLInteractive() {
   <div class="footer-bar">
     EDI Log Analitika v${APP_VERSION} &nbsp;&middot;&nbsp;
     <a href="https://github.com/s56oa/EDIAnalitika" style="color:var(--muted);text-decoration:none">s56oa/EDIAnalitika</a>
-    &nbsp;&middot;&nbsp; ${now} &nbsp;&middot;&nbsp; Interaktivni izvoz
+    &nbsp;&middot;&nbsp; ${now} &nbsp;&middot;&nbsp; ${_lang==='sl'?'Interaktivni izvoz':'Interactive export'}
   </div>
 </div>
 
@@ -1415,11 +1443,11 @@ let _filterTimer = null;
 let _dupeMode = '${_dupeMode}';
 let charts = {};
 let _vx=0,_vy=0,_vz=1,_panStart=null,_workedBounds=null,_mapPanInited=false,_mapBaseBuilt=false;
-let _mapQsosData=[],_mapHomeLocStr='JN75FO',_mapHomeCall='',_mapColorMode='dist';
+let _mapQsosData=[],_mapHomeLocStr='',_mapHomeCall='',_mapColorMode='dist';
 let _amQsos=[],_amStartAbs=0,_amEndAbs=0,_amCurrentOff=0;
 let _amInterval=null,_amSpeed=6;
 let _amVx=0,_amVy=0,_amVz=1,_amPanStart=null,_amPanInited=false,_amBaseBuilt=false;
-let _amHomeLocStr='JN75FO',_amHomeCall='';
+let _amHomeLocStr='',_amHomeCall='';
 const MAP_LON0=-12,MAP_LON1=42,MAP_W=900,MAP_H=1156;
 const MAP_PX_PER_RAD=954.929659,MAP_MERC1=1.84273003,MAP_H_DISPLAY=520,ANIM_MAP_H=420;
 
@@ -1428,7 +1456,9 @@ ${pfxSrc}
 ${fns}
 
 document.getElementById('btnTheme').textContent = _theme==='light'?'🌙':'☀️';
-render(EMBEDDED_DATA);
+function updateResumeButtons(){} // no log history in the exported page
+_lastRenderData = EMBEDDED_DATA;
+setLang(_lang); // applies static labels and renders
 setTimeout(()=>{ _allBodyHtml = document.getElementById('allBody')?.innerHTML||''; },150);
 <\/script>
 </body>
@@ -1465,11 +1495,11 @@ function parseEDI(text) {
       const p = line.split(';');
       if (p.length < 10) continue;
       const dateStr = p[0]; // YYMMDD
-      const timeStr = p[1]; // HHMM
-      const call = p[2].trim();
+      const timeStr = p[1].trim(); // HHMM
+      const call = p[2].trim().toUpperCase();
       const txnr = p[5].trim();
       const rxnr = p[7].trim();
-      const wwl  = p[9].trim();
+      const wwl  = p[9].trim().toUpperCase();
       const dist = parseInt(p[10]) || 0;
 
       // Validate date format and range
@@ -1484,13 +1514,19 @@ function parseEDI(text) {
         continue;
       }
 
-      // Validate mode — warn and default to SSB if unknown
-      const modeRaw = parseInt(p[3]);
+      // Validate time — charts and maps need a real time for every QSO
+      if (!/^([01][0-9]|2[0-3])[0-5][0-9]$/.test(timeStr)) {
+        warnings.push({line: lineNum, type: 'time', raw: timeStr});
+        continue;
+      }
+
+      // EDI mode codes 0-9 (0 or blank = not stated); warn and default to SSB otherwise
+      const modeRaw = p[3].trim();
       let mode;
-      if (modeRaw === 1 || modeRaw === 2 || modeRaw === 3) {
-        mode = modeRaw;
+      if (/^[0-9]?$/.test(modeRaw)) {
+        mode = Number(modeRaw);
       } else {
-        warnings.push({line: lineNum, type: 'mode', raw: p[3].trim()});
+        warnings.push({line: lineNum, type: 'mode', raw: modeRaw});
         mode = 1;
       }
 
@@ -1502,7 +1538,8 @@ function parseEDI(text) {
         timeStr: `${String(hh).padStart(2,'0')}:${String(mi).padStart(2,'0')}`,
         dateStr: `${String(dd).padStart(2,'0')}.${String(mm).padStart(2,'0')}.20${String(yy).padStart(2,'0')}`,
         txnr, rxnr });
-    } else {
+    } else if (!section || section.startsWith('[reg1test')) {
+      // header only — free text in [Remarks] may also contain an equals sign
       const eq = line.indexOf('=');
       if (eq > 0) header[line.substring(0,eq).toLowerCase()] = line.substring(eq+1).trim();
     }
@@ -1530,9 +1567,20 @@ function bearing(la1,lo1,la2,lo2) {
   return ((Math.atan2(y,x)*180/Math.PI)+360)%360;
 }
 function haversine(la1,lo1,la2,lo2) {
-  const R=6371,r=Math.PI/180,dLa=(la2-la1)*r,dLo=(lo2-lo1)*r;
+  // IARU R1 VHF Handbook: 111.2 km per degree of arc
+  const R=111.2*180/Math.PI,r=Math.PI/180,dLa=(la2-la1)*r,dLo=(lo2-lo1)*r;
   const a=Math.sin(dLa/2)**2+Math.cos(la1*r)*Math.cos(la2*r)*Math.sin(dLo/2)**2;
   return R*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
+}
+
+// Contest distance (= points): truncated to whole km, plus 1. Same locator = 1 km.
+function iaruDistance(a, b) {
+  // the tiny offset keeps exact whole distances stable against floating-point noise
+  return Math.floor(haversine(a.lat, a.lon, b.lat, b.lon) + 1e-6) + 1;
+}
+// Minutes since epoch; real calendar, so month and year boundaries are correct
+function qsoAbsMin(q) {
+  return Date.UTC(2000+q.yy, q.mm-1, q.dd, q.hh, q.mi)/60000;
 }
 
 function markDupes(qsos, mode) {
@@ -1540,7 +1588,8 @@ function markDupes(qsos, mode) {
   qsos.forEach(q => {
     const key = mode === 'call+mode' ? `${q.call}\x00${q.mode}` : q.call;
     q.isDupe = seen.has(key);
-    if (!q.isDupe) seen.add(key);
+    // a QSO without a valid locator scores nothing, so it must not block a later good one
+    if (!q.isDupe && q.dist !== 0) seen.add(key);
   });
 }
 
@@ -1583,18 +1632,19 @@ const PFX = [
   [/^Z6/, 'Z6 (XKX)'],
   // Poland
   [/^(SP|SQ|SR|SN|SO|HF|3Z)/, 'SP (POL)'],
-  // Great Britain — G, M + regional
-  [/^(G|M|2E|2I|2M|2W)/, 'G (GBR)'],
-  [/^(GW|MW|2W)/, 'GW (WAL)'],
-  [/^(GI|MI|2I)/, 'GI (NIR)'],
-  [/^(GM|MM|2M)/, 'GM (SCO)'],
-  [/^(GD|MD)/, 'GD (IOM)'],
-  [/^(GJ|MJ)/, 'GJ (JER)'],
-  [/^(GU|MU)/, 'GU (GUE)'],
+  // Great Britain — each is its own DXCC entity; regional prefixes before G/M
+  [/^(GW|GC|MW|MC|2W)/, 'GW (WAL)'],
+  [/^(GI|GN|MI|MN|2I)/, 'GI (NIR)'],
+  [/^(GM|GS|MM|MS|2M)/, 'GM (SCO)'],
+  [/^(GD|GT|MD|MT|2D)/, 'GD (IOM)'],
+  [/^(GJ|GH|MJ|MH|2J)/, 'GJ (JER)'],
+  [/^(GU|GP|MU|MP|2U)/, 'GU (GUE)'],
+  [/^(G|M|2E)/, 'G (GBR)'],
   // Ireland
   [/^(EI|EJ)/, 'EI (IRL)'],
   // France
-  [/^(F|TM|TK|TP|TO)/, 'F (FRA)'],  // TK=Corsica, TP=CoE Strasbourg, TO=overseas
+  [/^TK/, 'TK (COR)'],  // Corsica
+  [/^(F|TM|TP|TO)/, 'F (FRA)'],  // TP=CoE Strasbourg, TO=overseas
   // Liechtenstein — must be before Switzerland!
   [/^HB0/, 'HB0 (LIE)'],
   // Switzerland
@@ -1606,10 +1656,11 @@ const PFX = [
   // Luxembourg
   [/^LX/, 'LX (LUX)'],
   // Sweden
-  [/^(SM|SK|SL|7S|8S)/, 'SM (SWE)'],
+  [/^(S[A-M]|7S|8S)/, 'SM (SWE)'],
   // Norway
   [/^(LA|LB|LC|LD|LE|LF|LG|LI|LJ|LN)/, 'LA (NOR)'],
   // Finland
+  [/^(OH|OF|OG|OI)0/, 'OH0 (ALA)'],  // Aland Islands
   [/^(OH|OF|OG|OI)/, 'OH (FIN)'],
   // Estonia
   [/^ES/, 'ES (EST)'],
@@ -1617,25 +1668,32 @@ const PFX = [
   [/^YL/, 'YL (LVA)'],
   // Lithuania
   [/^LY/, 'LY (LTU)'],
-  // Spain — EA, EB, EC, ED, EE, EF, EG, EH + EA6 (Balearic), EA8 (Canary) same country
-  [/^(EA|EB|EC|ED|EE|EF|EG|EH|AM|AN|AO|AP)/, 'EA (ESP)'],
+  // Spain — EA-EH, AM-AO; Balearic, Canary and Ceuta/Melilla are separate DXCC entities
+  [/^(E[A-H]|A[M-O])6/, 'EA6 (BAL)'],
+  [/^(E[A-H]|A[M-O])8/, 'EA8 (CNR)'],
+  [/^(E[A-H]|A[M-O])9/, 'EA9 (CEU)'],
+  [/^(E[A-H]|A[M-O])/, 'EA (ESP)'],
   // Portugal — CT, CQ, CR, CS
   [/^(CT|CQ|CR|CS)/, 'CT (PRT)'],
-  // Italy — I + all two-letter combos; IH9 (Pantelleria), IS0 (Sardinia), IT9 (Sicily) = Italy
+  // Sardinia is a separate DXCC entity
+  [/^(IS|IM)0/, 'IS0 (SAR)'],
+  // Italy — I + all two-letter combos; IH9 (Pantelleria), IT9 (Sicily) = Italy
   [/^(I[A-Z0-9]|I\d)/, 'I (ITA)'],
   [/^I/, 'I (ITA)'],
   // Denmark — OZ, 5P, 5Q, OU, OV, OW (Faroe = OY, Greenland = OX)
   [/^(OZ|5P|5Q|OU|OV|OW)/, 'OZ (DNK)'],
   [/^OX/, 'OX (GRL)'],
   [/^OY/, 'OY (FRO)'],
-  // Ukraine — UT, UB, UC, UD, UE, UF, UG, UH, UI, UR, US, UX, UY, UZ, EM, EN, EO, EW... wait EW=BLR
-  [/^(UT|UB|UC|UD|UE|UF|UG|UH|UI|UR|US|UV|UW|UX|UY|UZ|EM|EN|EO|EV)/, 'UR (UKR)'],  // UV, UW added
+  // Ukraine — UR-UZ, EM-EO (UA-UI is Russia, EU-EW is Belarus)
+  [/^(U[R-Z]|E[M-O])/, 'UR (UKR)'],
   // Belarus
   [/^(EU|EV|EW)/, 'EU (BLR)'],
   // Moldova
   [/^ER/, 'ER (MDA)'],
-  // Greece — SV; SV5=Dodecanese, SV9=Crete = same country
-  [/^(SV|SY)/, 'SV (GRC)'],
+  // Greece — SV-SZ, J4; Dodecanese and Crete are separate DXCC entities
+  [/^(S[V-Z]|J4)5/, 'SV5 (DOD)'],
+  [/^(S[V-Z]|J4)9/, 'SV9 (CRE)'],
+  [/^(S[V-Z]|J4)/, 'SV (GRC)'],
   // Cyprus
   [/^5B/, '5B (CYP)'],
   // Turkey
@@ -1655,20 +1713,23 @@ const PFX = [
   [/^3A/, '3A (MCO)'],
   // Andorra
   [/^C3/, 'C3 (AND)'],
-  // Russia — UA through UZ plus RA-RZ
-  [/^(UA|UB|UC|UD|UE|UF|UG|UH|UI|RA|RB|RC|RD|RE|RF|RG|RH|RI|RJ|RK|RL|RM|RN|RO|RP|RQ|RR|RS|RT|RU|RV|RW|RX|RY|RZ|R\d)/, 'UA (RUS)'],
+  // Russia — UA-UI, R; Kaliningrad is a separate DXCC entity
+  [/^(U[A-I]|R[A-Z]?)2[FK]/, 'UA2 (KGD)'],
+  [/^(U[A-I]|R)/, 'UA (RUS)'],
 ];
 function getCountry(call) {
   // Strip portable suffix for matching (e.g. S57M/P → S57M)
-  const base = call.split('/')[0];
+  const base = call.toUpperCase().split('/')[0];
   for (const [re, name] of PFX) if (re.test(base)) return name;
   // Fallback: first 1-3 chars
   const m = base.match(/^([A-Z]{1,2}\d|[A-Z]{1,3})/);
   return m ? m[1] : '?';
 }
 
-function modeName(m) { return m===1?'SSB': m===2?'CW': m===3?'FM':'??'; }
-function modeClass(m){ return m===1?'ssb': m===2?'cw': m===3?'fm':'ssb'; }
+// REG1TEST mode codes; 3 and 4 are cross-mode (TX/RX), 7 is RTTY or other MGM
+function modeName(m) { return ['–','SSB','CW','SSB/CW','CW/SSB','AM','FM','MGM','SSTV','ATV'][m] || '??'; }
+function modeClass(m){ return m===1?'ssb': m===2?'cw': m===6?'fm':'oth'; }
+function modeRGB(m)  { return ['139,148,158','88,166,255','63,185,80','163,113,247','191,135,0','255,166,87','240,136,62','255,123,114','121,192,255','219,97,162'][m] || '139,148,158'; }
 
 // ═══════════════════════════════════════
 //  CHART INSTANCES (for destroy on reload)
@@ -1682,19 +1743,34 @@ function destroyCharts() {
 // ═══════════════════════════════════════
 //  RENDER
 // ═══════════════════════════════════════
+function warningsHtml(data) {
+  const keys = {date:'warnDate', time:'warnTime', mode:'warnMode', home:'warnHome'};
+  const list = [...(data.warnings || [])];
+  const home = data.header['pwwlo'] || '';
+  if (!locToLatLon(home)) list.unshift({type:'home', line:'', raw:home});
+  return list.map(w => {
+    const msg = t(keys[w.type]).replace('{line}', w.line).replace('{raw}', () => escapeHTML(w.raw));
+    return `<div class="warn-toast">⚠️ ${msg}</div>`;
+  }).join('');
+}
+function renderWarnings(data) {
+  const box = document.getElementById('warnBox');
+  if (box) box.innerHTML = warningsHtml(data);
+}
+
 function render(data) {
   _lastRenderData = data;
   const { header, qsos } = data;
   destroyCharts();
+  renderWarnings(data);
 
   // Enrich with az/bearing from home loc
-  const homeLoc = locToLatLon(header['pwwlo'] || 'JN75FO');
+  const homeLoc = locToLatLon(header['pwwlo'] || '');
   qsos.forEach(q => {
     const p = locToLatLon(q.wwl);
     if (p && homeLoc) {
       q.az  = Math.round(bearing(homeLoc.lat, homeLoc.lon, p.lat, p.lon));
-      const rawDist = haversine(homeLoc.lat, homeLoc.lon, p.lat, p.lon);
-      q.dist = rawDist > 0 ? Math.floor(rawDist) + 1 : 0;
+      q.dist = iaruDistance(homeLoc, p);
     } else {
       q.az = null;
       q.dist = 0;
@@ -1746,23 +1822,15 @@ function render(data) {
   // ── HOUR CHART — sorted from first QSO hour, up to 24h window
   // Find absolute minute of first and last QSO (across day boundary)
   // Each QSO has .hh and .dd (day). Use relative ordering from EDI date.
-  const firstQ = qsos.reduce((a,b)=>{
-    const am=a.yy*525600+a.mm*44640+a.dd*1440+a.hh*60+a.mi;
-    const bm=b.yy*525600+b.mm*44640+b.dd*1440+b.hh*60+b.mi;
-    return am<=bm?a:b;
-  }, qsos[0]);
-  const lastQ = qsos.reduce((a,b)=>{
-    const am=a.yy*525600+a.mm*44640+a.dd*1440+a.hh*60+a.mi;
-    const bm=b.yy*525600+b.mm*44640+b.dd*1440+b.hh*60+b.mi;
-    return am>=bm?a:b;
-  }, qsos[0]);
+  qsos.forEach(q=>{ q._absMin=qsoAbsMin(q); });
+  const firstQ = qsos.reduce((a,b)=>a._absMin<=b._absMin?a:b, qsos[0]);
+  const lastQ  = qsos.reduce((a,b)=>a._absMin>=b._absMin?a:b, qsos[0]);
 
   const startHour = firstQ.hh;
   // Total contest span in hours (ceil to next full hour after last QSO)
-  const startAbs = firstQ.yy*525600+firstQ.mm*44640+firstQ.dd*1440+firstQ.hh*60;
-  const endAbs   = lastQ.yy*525600+lastQ.mm*44640+lastQ.dd*1440+lastQ.hh*60+lastQ.mi;
+  const startAbs = firstQ._absMin-firstQ.mi;
+  const endAbs   = lastQ._absMin;
   const spanH    = Math.min(24, Math.ceil((endAbs-startAbs)/60) + 1);
-  qsos.forEach(q=>{ q._absMin=q.yy*525600+q.mm*44640+q.dd*1440+q.hh*60+q.mi; });
 
   // Build ordered hour slots: startHour, startHour+1, ..., wrapping mod 24
   const orderedH = Array.from({length:spanH},(_,i)=>(startHour+i)%24);
@@ -1771,8 +1839,7 @@ function render(data) {
   const hourMapFull = {};
   qsos.forEach(q=>{
     // slot = hours elapsed since contest start hour
-    const absMin = q.yy*525600+q.mm*44640+q.dd*1440+q.hh*60+q.mi;
-    const slotH  = Math.floor((absMin - startAbs)/60);
+    const slotH  = Math.floor((q._absMin - startAbs)/60);
     if(slotH>=0 && slotH<24) hourMapFull[slotH]=(hourMapFull[slotH]||0)+1;
   });
 
@@ -1796,7 +1863,7 @@ function render(data) {
   });
 
   // ── DIST CHART
-  const bins = [0,100,200,300,400,500,600,700,800,900,1000];
+  const bins = [0,100,200,300,400,500,600,700,Infinity]; // one bin per distLegend label
   const binC = new Array(bins.length-1).fill(0);
   valid.forEach(q=>{ const i=bins.findIndex((b,j)=>q.dist>=b&&q.dist<bins[j+1]); if(i>=0)binC[i]++; });
   charts.dist = new Chart(document.getElementById('distChart'), {
@@ -1810,16 +1877,16 @@ function render(data) {
 
   // ── MODE CHART
   const modeMap = {};
-  qsos.forEach(q=>{ const n=modeName(q.mode); modeMap[n]=(modeMap[n]||0)+1; });
+  qsos.forEach(q=>{ modeMap[q.mode]=(modeMap[q.mode]||0)+1; });
   const mKeys = Object.keys(modeMap);
-  const mColors = {'SSB':'rgba(88,166,255,0.8)','CW':'rgba(63,185,80,0.8)','FM':'rgba(240,136,62,0.8)'};
+  const modeFill = m => `rgba(${modeRGB(Number(m))},0.8)`;
   document.getElementById('modeLegend').innerHTML = mKeys.map(k=>
-    `<div class="leg-item"><span class="leg-dot" style="background:${mColors[k]||'#888'}"></span>${k} — ${modeMap[k]} ${t('modeLegendSuffix')}</div>`
+    `<div class="leg-item"><span class="leg-dot" style="background:${modeFill(k)}"></span>${modeName(Number(k))} — ${modeMap[k]} ${t('modeLegendSuffix')}</div>`
   ).join('');
   charts.mode = new Chart(document.getElementById('modeChart'), {
     type:'doughnut',
-    data:{ labels:mKeys, datasets:[{ data:mKeys.map(k=>modeMap[k]),
-      backgroundColor:mKeys.map(k=>mColors[k]||'#888'), borderWidth:0 }]},
+    data:{ labels:mKeys.map(k=>modeName(Number(k))), datasets:[{ data:mKeys.map(k=>modeMap[k]),
+      backgroundColor:mKeys.map(modeFill), borderWidth:0 }]},
     options:{ responsive:true, maintainAspectRatio:false,
       plugins:{ legend:{display:false},
         tooltip:{callbacks:{label:ctx=>ctx.label+': '+ctx.parsed+' QSO'}}},
@@ -1878,7 +1945,7 @@ function render(data) {
       const r=(q.dist/maxDist)*maxR;
       const x=cx+Math.cos(rad)*r, y=cy+Math.sin(rad)*r;
       ctx.beginPath(); ctx.moveTo(cx,cy); ctx.lineTo(x,y);
-      const base = q.mode===1?'88,166,255': q.mode===2?'63,185,80':'240,136,62';
+      const base = modeRGB(q.mode);
       ctx.strokeStyle=`rgba(${base},0.18)`; ctx.lineWidth=1; ctx.stroke();
       ctx.beginPath(); ctx.arc(x,y,hov===i?7:4,0,Math.PI*2);
       ctx.fillStyle=hov===i?`rgba(${base},1)`:`rgba(${base},0.75)`; ctx.fill();
@@ -1924,7 +1991,6 @@ function render(data) {
   ).join('');
 
   // ── AZ SCATTER
-  const modeColors = {1:'rgba(88,166,255,0.8)',2:'rgba(63,185,80,0.8)',3:'rgba(240,136,62,0.8)'};
   const modeGroups = {};
   withAz.forEach(q=>{
     if(!modeGroups[q.mode]) modeGroups[q.mode]=[];
@@ -1934,7 +2000,7 @@ function render(data) {
     type:'scatter',
     data:{ datasets: Object.entries(modeGroups).map(([m,pts])=>({
       label:modeName(parseInt(m)), data:pts,
-      backgroundColor:modeColors[parseInt(m)]||'#888',
+      backgroundColor:modeFill(m),
       pointRadius:5, pointHoverRadius:7,
       pointStyle:parseInt(m)===2?'triangle':'circle',
     }))},
@@ -1961,7 +2027,7 @@ function render(data) {
     type:'scatter',
     data:{datasets:Object.entries(tlGroups).map(([m,pts])=>({
       label:modeName(parseInt(m)), data:pts,
-      backgroundColor:modeColors[parseInt(m)]||'#888',
+      backgroundColor:modeFill(m),
       pointRadius:4, pointHoverRadius:7,
       pointStyle:parseInt(m)===2?'triangle':'circle',
     }))},
@@ -2123,15 +2189,13 @@ function handleFile(file) {
   reader.onload = e => {
     try {
       const data = parseEDI(e.target.result);
-      if (!data.qsos.length) throw new Error(t('errNoQso'));
-      render(data);
-      if (data.warnings.length && warnBox) {
-        warnBox.innerHTML = data.warnings.map(w => {
-          const msg = t(w.type === 'date' ? 'warnDate' : 'warnMode')
-            .replace('{line}', w.line).replace('{raw}', escapeHTML(w.raw));
-          return `<div class="warn-toast">⚠️ ${msg}</div>`;
-        }).join('');
+      if (!data.qsos.length) {
+        // warnBox is hidden on the start screen, so list the reasons next to the error
+        errBox.innerHTML = `<div class="err-toast">⚠️ ${t('errNoQso')}</div>` +
+          warningsHtml({header: data.header, warnings: data.warnings.slice(0, 10)});
+        return;
       }
+      render(data);
       confirmOverwrite(file.name || '', ok => { if(ok) saveLogToStorage(e.target.result, file.name || '', {call: data.header.pcall||'', contest: data.header.tname||''}); });
     } catch(err) {
       errBox.innerHTML = `<div class="err-toast">⚠️ ${t('errRead')}: ${err.message}</div>`;
@@ -2337,7 +2401,7 @@ function locSvgRect(wwl4){
   return{x,y:yTop,w:x2-x,h:yBot-yTop,cx:(x+x2)/2,cy:(yTop+yBot)/2};
 }
 
-let _mapQsosData=[],_mapHomeLocStr='JN75FO',_mapHomeCall='',_mapColorMode='dist';
+let _mapQsosData=[],_mapHomeLocStr='',_mapHomeCall='',_mapColorMode='dist';
 
 function distColor(d){
   if(d<100)return'#a8d8a8';if(d<200)return'#5dca82';if(d<300)return'#3fb950';
@@ -2349,8 +2413,9 @@ function qsoCountColor(n,max){
   if(t<0.15)return'#1c3a2a';if(t<0.30)return'#2ea043';if(t<0.50)return'#3fb950';
   if(t<0.70)return'#58a6ff';if(t<0.85)return'#f0883e';return'#ff7b72';
 }
-function modeColor(ssb,cw){
-  if(ssb===0)return'#3fb950';if(cw===0)return'#58a6ff';return'#a371f7';
+function modeColor(modes){ // modes = {code: count}
+  const k=Object.keys(modes);
+  return k.length===1?`rgb(${modeRGB(Number(k[0]))})`:'#e3b341';
 }
 
 function setMapColor(mode){
@@ -2370,9 +2435,9 @@ function renderMapData(){
   _mapQsosData.forEach(q=>{
     const f=(q.wwl||'').substring(0,4).toUpperCase();
     if(f.length<4) return;
-    if(!fields[f]) fields[f]={qsos:[],dists:[],ssb:0,cw:0,fm:0};
+    if(!fields[f]) fields[f]={qsos:[],dists:[],modes:{}};
     fields[f].qsos.push(q); fields[f].dists.push(q.dist||0);
-    if(q.mode===1)fields[f].ssb++; else if(q.mode===2)fields[f].cw++; else fields[f].fm++;
+    fields[f].modes[q.mode]=(fields[f].modes[q.mode]||0)+1;
   });
   const maxQso=Math.max(...Object.values(fields).map(f=>f.qsos.length),1);
 
@@ -2387,7 +2452,10 @@ function renderMapData(){
   } else if(_mapColorMode==='qso'){
     legend.innerHTML='<span style="color:var(--muted)">svetlejša = več QSO</span>';
   } else {
-    legend.innerHTML=[['SSB','#58a6ff'],['CW','#3fb950'],['SSB+CW','#a371f7']]
+    const used=[...new Set(_mapQsosData.map(q=>q.mode))].sort((a,b)=>a-b);
+    const items=used.map(m=>[modeName(m),modeColor({[m]:1})]);
+    if(used.length>1) items.push([t('mapModeMixed'),'#e3b341']);
+    legend.innerHTML=items
       .map(([l,c])=>`<span><i style="background:${c};opacity:.85;border-radius:2px"></i>${l}</span>`).join('');
   }
 
@@ -2400,7 +2468,7 @@ function renderMapData(){
       const r=locSvgRect(f4); if(isNaN(r.cx)) return;
       const avgD=data.dists.reduce((a,b)=>a+b,0)/data.dists.length;
       const fc=_mapColorMode==='dist'?distColor(Math.round(avgD)):
-               _mapColorMode==='qso'?qsoCountColor(data.qsos.length,maxQso):modeColor(data.ssb,data.cw);
+               _mapColorMode==='qso'?qsoCountColor(data.qsos.length,maxQso):modeColor(data.modes);
       const line=document.createElementNS('http://www.w3.org/2000/svg','line');
       line.setAttribute('x1',hx);line.setAttribute('y1',hy);
       line.setAttribute('x2',r.cx);line.setAttribute('y2',r.cy);
@@ -2418,7 +2486,7 @@ function renderMapData(){
     const avgDist=Math.round(data.dists.reduce((a,b)=>a+b,0)/data.dists.length);
     const maxDistF=Math.max(...data.dists);
     const fc=_mapColorMode==='dist'?distColor(avgDist):
-             _mapColorMode==='qso'?qsoCountColor(data.qsos.length,maxQso):modeColor(data.ssb,data.cw);
+             _mapColorMode==='qso'?qsoCountColor(data.qsos.length,maxQso):modeColor(data.modes);
 
     const rect=document.createElementNS('http://www.w3.org/2000/svg','rect');
     rect.setAttribute('x',r.x+0.3); rect.setAttribute('y',r.y+0.3);
@@ -2429,7 +2497,7 @@ function renderMapData(){
     rect.style.cursor='pointer';
 
     const calls=[...new Set(data.qsos.map(q=>q.call))].sort().join(', ');
-    const modeStr=[data.ssb?`SSB: ${data.ssb}`:'',data.cw?`CW: ${data.cw}`:'',data.fm?`FM: ${data.fm}`:''].filter(Boolean).join(' · ');
+    const modeStr=Object.entries(data.modes).map(([m,n])=>`${modeName(Number(m))}: ${n}`).join(' · ');
     rect.addEventListener('mouseenter',ev=>{
       rect.setAttribute('stroke-opacity','1'); rect.setAttribute('fill-opacity','0.95');
       const tip=document.getElementById('mapTooltip');
@@ -2493,7 +2561,7 @@ function positionTooltip(ev,tip){
 }
 
 function initMap(qsos,homeLocStr,homeCall){
-  _mapQsosData=[...qsos]; _mapHomeLocStr=homeLocStr||'JN75FO'; _mapHomeCall=homeCall||'';
+  _mapQsosData=[...qsos]; _mapHomeLocStr=homeLocStr||''; _mapHomeCall=homeCall||'';
   _mapColorMode='dist'; _vx=0; _vy=0; _vz=1;
   document.querySelectorAll('.map-btn').forEach(b=>b.classList.remove('active'));
   document.getElementById('btnColorDist').classList.add('active');
@@ -2511,7 +2579,7 @@ let _amInterval=null, _amSpeed=6;
 let _amVx=0, _amVy=0, _amVz=1;
 let _amPanStart=null, _amPanInited=false, _amBaseBuilt=false;
 let _amMoveHandler=null, _amUpHandler=null;
-let _amHomeLocStr='JN75FO', _amHomeCall='';
+let _amHomeLocStr='', _amHomeCall='';
 
 function applyAnimTransform(){
   const g=document.getElementById('animZoomGroup');
@@ -2602,7 +2670,7 @@ function renderAnimFrame(){
     const qx=mX(p.lon), qy=mY(p.lat);
     const age=_amCurrentOff-(q._absMin-_amStartAbs);
     const opacity=Math.max(0.18, 1-age/(totalOff*0.85));
-    const base=q.mode===1?'88,166,255':q.mode===2?'63,185,80':'240,136,62';
+    const base=modeRGB(q.mode);
     if(homePt){
       const line=document.createElementNS(NS,'line');
       line.setAttribute('x1',mX(homePt.lon)); line.setAttribute('y1',mY(homePt.lat));
@@ -2688,7 +2756,7 @@ function initAnimMap(validQsos, startAbsVal, endAbsVal, homeLoc, homeCall){
   if(btn){ btn.textContent='▶'; btn.classList.remove('playing'); }
   _amQsos=validQsos.filter(q=>q._absMin!==undefined).sort((a,b)=>a._absMin-b._absMin);
   _amStartAbs=startAbsVal; _amEndAbs=endAbsVal; _amCurrentOff=0;
-  _amHomeLocStr=homeLoc||'JN75FO'; _amHomeCall=homeCall||'';
+  _amHomeLocStr=homeLoc||''; _amHomeCall=homeCall||'';
   _amVx=0; _amVy=0; _amVz=1;
   buildAnimBase(); applyAnimTransform(); renderAnimFrame(); initAnimPan();
   requestAnimationFrame(()=>animMapFit());

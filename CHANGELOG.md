@@ -5,6 +5,36 @@ Format sledi [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), verzionir
 
 ---
 
+## [1.8.0] — 2026-12-26
+
+### Popravljeno — rezultati
+- **Točke po IARU R1** — razdalja uporablja predpisanih 111,2 km na stopinjo (prej R=6371 km); zveza v istem lokatorju šteje 1 točko (prej neveljavna)
+- **Kode načinov dela** — podprte vse kode REG1TEST 0–9; FM je 6 (prej napačno 3); prazna koda ne sproži opozorila in ni več prikazana kot SSB
+- **Duplikati** — zveza z neveljavnim lokatorjem ne izniči več poznejše veljavne zveze z isto postajo
+- **Manjkajoč lastni lokator** — namesto tihe uporabe JN75FO se prikaže opozorilo, razdalje in točke se ne izračunajo
+- **Neveljaven čas** — zveza se preskoči z opozorilom; prej je podrla toplotno in animirano karto
+- **Prehod meseca in leta** — časovni grafi uporabljajo pravi koledar
+- **Graf razdalj** — zadnji razred zajame vse zveze nad 700 km (prej so tiste od 1000 km naprej izpadle)
+- **DXCC** — ločeno štete GM, GW, GI, GD, GJ, GU, Korzika, Sardinija, Baleari, Kanarski otoki, Ceuta/Melilla, Alandski otoki, Kreta, Dodekanez in Kaliningrad; dodani švedski SA–SM in grški SV–SZ, J4; popravljena razmejitev UA/UR/EU
+- **Male črke** — klicni znaki in lokatorji se pretvorijo v velike črke
+- **`[Remarks]`** — prosto besedilo ne more več prepisati polj glave
+
+### Popravljeno — izvozi in prikaz
+- **PNG izvoz kart** — gumba pri obeh kartah zdaj ustvarita sliko
+- **Interaktivni HTML — zasebnost** — izvozijo se samo prikazana polja glave, brez naslova, telefona in e-pošte
+- **Interaktivni HTML — varnost** — vsebina dnevnika ne more zaključiti elementa `<script>`
+- **Interaktivni HTML** — deluje preklop jezika, stran se odpre v jeziku izvoza, dodan gumb za CSV
+- **Statični HTML** — vsebuje vse zveze tudi ob aktivnem filtru; duplikati so oblikovani
+- **Mobilni prikaz** — pri širini 375 px ni več vodoravnega pomikanja
+- **Karta po načinu dela** — vsak način ima svojo barvo, tudi kvadranti samo s FM
+
+### Testi
+- 279 testnih primerov v CLI, 212 v brskalniku; brskalniški testi zdaj preverjajo tudi izris in izvoze
+
+[1.8.0]: https://github.com/s56oa/EDIAnalitika/compare/v1.7...v1.8
+
+---
+
 ## [1.7.0] — 2026-06-10
 
 ### Dodano
