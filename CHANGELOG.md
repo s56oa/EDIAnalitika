@@ -5,6 +5,18 @@ Format sledi [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), verzionir
 
 ---
 
+## [Neizdano]
+
+### Dodano
+- **GitHub Actions** — testi v ukazni vrstici in brskalniku se poženejo ob vsakem pushu in PR-ju
+- **`run_browser_tests.py`** — požene `tests.html` v Chromu brez okna
+
+### Dokumentacija
+- README: povezava do aplikacije, posnetka zaslona in karte, opis točkovanja in zasebnosti, izenačena slovenski in angleški del, popravljene napačne trditve
+- `CLAUDE.md` in `Improvements.md` usklajena z v1.8
+
+---
+
 ## [1.8.0] — 2026-12-26
 
 ### Popravljeno — rezultati

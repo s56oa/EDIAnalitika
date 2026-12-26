@@ -3,7 +3,18 @@
 Vse ideje za prihodnje verzije aplikacije EDI Log Analitika.  
 Status: `[ ]` = ni implementirano, `[x]` = implementirano, `[~]` = delno implementirano
 
-Zadnja analiza: v1.7 (2026-06-10)
+Zadnja analiza: v1.8 (2026-12-26)
+
+---
+
+## Predlogi za v1.8.1
+
+- [ ] **Zapisi `ERROR`** — specifikacija EDI z `ERROR` namesto klicnega znaka označi pokvarjeno zvezo; aplikacija tega ne obravnava posebej, zato bi tak zapis z veljavnim lokatorjem dobil točke. *(iz pregleda kode, ni preizkušeno)*
+- [ ] **Dnevniki, daljši od 24 ur** — graf po urah in toplotna karta prikažeta le prvih 24 ur, brez opozorila. *(iz pregleda kode, ni preizkušeno)*
+- [ ] **Povečava karte s kolescem** — na širokem zaslonu ne sledi kazalcu.
+- [ ] **Neprevedena besedila** — legenda "svetlejša = več QSO" in namig v filtru tabele sta v angleškem vmesniku slovenska.
+- [ ] **Ponovno predvajanje animacije** — na koncu se s ▶ ne začne znova.
+- [ ] **Kodiranje znakov** — datoteke se berejo kot UTF-8; šumniki iz dnevnikov Windows-1250 ali Latin-1 so lahko napačni.
 
 ---
 
@@ -15,11 +26,11 @@ Pomanjkljivosti, ki vplivajo na pravilnost rezultatov ali povzročijo tihe napak
 
 - [x] **Validacija datuma v `parseEDI()`** — polje `p[0]` (YYMMDD) preverjeno z regex in obsegi (mm 01–12, dd 01–31); QSO z neveljavnim datumom se preskoči; opozorilo se prikaže v UI. *(v1.5)*
 
-- [x] **Validacija načina dela v `parseEDI()`** — sprejema samo 1/2/3; neveljavna vrednost privzeto na SSB (1) in sproži opozorilo. QSO ni preskočen (način je popravljiv podatek). *(v1.5)*
+- [x] **Validacija načina dela v `parseEDI()`** — sprejema samo 1/2/3; neveljavna vrednost privzeto na SSB (1) in sproži opozorilo. QSO ni preskočen (način je popravljiv podatek). *(v1.5; od v1.8 veljajo vse kode 0–9, FM je 6)*
 
-- [x] **Formula razdalje IARU Region 1** — `Math.floor(km) + 1`; aplikacija vedno izračuna razdaljo sama (ignorirano polje `[10]` iz EDI); usklajeno z uradnimi pravili VHF tekmovanj. *(v1.7)*
+- [x] **Formula razdalje IARU Region 1** — `Math.floor(km) + 1`; aplikacija vedno izračuna razdaljo sama (ignorirano polje `[10]` iz EDI); usklajeno z uradnimi pravili VHF tekmovanj. *(v1.7; od v1.8 s predpisanimi 111,2 km na stopinjo)*
 
-- [ ] **Validacija razdalje** — odločeno: brez validacije vrednosti; razdalja prihaja iz logging programa in ji zaupamo. QSO z dist=0 že filtrirani v obstoječi `valid` logiki.
+- [x] **Validacija razdalje** — ni potrebna: od v1.7 aplikacija razdaljo vedno izračuna sama in polja `[10]` ne uporablja.
 
 - [x] **Prepoznava napak v EDI datoteki** — `handleFile()` po uspešnem nalaganju prikaže opozorila z vrstico in vzrokom v `#warnBox` (oranžen `warn-toast` panel pod metrikami). *(v1.5)*
 
@@ -160,17 +171,18 @@ Arhitekturne pomanjkljivosti brez takojšnjega vidnega učinka, ki otežujejo vz
 
 ## Unit testi — stanje
 
-- [x] **Browser testi** (`tests.html`): iframe-based vizualni prikaz. *(v1.0)*
-- [x] **Node.js CLI runner** (`run_tests.js`): 201 testnih primerov, brez strežnika ali zunanjih odvisnosti. *(v1.0)*
+- [x] **Browser testi** (`tests.html`): 212 testnih primerov, od v1.8 tudi izris, izvozi in ozek zaslon. *(v1.0)*
+- [x] **Node.js CLI runner** (`run_tests.js`): 279 testnih primerov, brez strežnika ali zunanjih odvisnosti. *(v1.0)*
+- [x] **GitHub Actions** (`tests.yml`): oba nabora ob vsakem pushu in PR-ju; brskalniški prek `run_browser_tests.py`. *(po v1.8)*
 
 ### Pokrite funkcije
 `escapeHTML`, `modeName`, `modeClass`, `locToLatLon` (6-znakoven, 4-znakoven, 5-znakoven, 7+-znakoven, neveljavni znaki), `haversine` (raw float, IARU formula), `bearing`, `getCountry` (36 evropskih entitet + portable pripone), `parseEDI` (header, QSO zapisi, validacija datuma, validacija načina dela, opozorila), `markDupes` (privzeti način, call+mode, robni primeri, kronološki red), `mapThemeColors`, `APP_VERSION`, razvrščanje QSO tabele (`origIdx`, dist, call, mode, time + tiebreaker, toggle logika), `exportCSV` (null guard za lokator, azimut), `formatLogTime` (mejne vrednosti), `getLogHistory` / `setLogHistory` / `cleanOldLogs` / `saveLogToStorage` / `clearStoredLog` (LocalStorage persistence, Array.isArray guard, deduplikacija, 30-dnevni cutoff).
 
 ### Nepokrite funkcije (priložnosti)
-- `render()` — kompleksna DOM funkcija; zahteva browser okolje
-- `exportPNG()` / `exportHTML()` — E2E testi z [Playwright](https://playwright.dev/)
-- `buildBaseSvg()` / `renderMapData()` — SVG izhod bi se dal validirati v Node.js
-- Animacijska logika (`_amInterval`, `buildAnimBase`) — zahteva browser
+`render()`, `exportPNG()` in oba HTML izvoza so od v1.8 pokriti v `tests.html`. Ostaja:
+- Predvajanje animacije (`_amInterval`, `animTogglePlay`)
+- Povečava in premikanje kart (miška, kolesce, dotik)
+- Izvoz CSV v brskalniku, tisk / PDF
 
 ### Opcije za razširitev testov
 
