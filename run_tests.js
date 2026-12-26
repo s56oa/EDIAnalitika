@@ -55,6 +55,12 @@ const blocks = [
   extractFn(src, 'bearing'),
   extractFn(src, 'haversine'),
   extractFn(src, 'markDupes'),
+  extractFn(src, 'iaruDistance'),
+  extractFn(src, 'qsoAbsMin'),
+  extractFn(src, 'modeRGB'),
+  extractFn(src, 'modeColor'),
+  extractFn(src, 'jsonForScript'),
+  extractFn(src, 'interactiveExportData'),
   pfxConst + '\n' + extractFn(src, 'getCountry'),
   extractFn(src, 'parseEDI'),
   extractFn(src, 'exportCSV'),
@@ -68,8 +74,8 @@ const blocks = [
   extractFn(src, 'updateResumeButtons'),
   extractFn(src, 'confirmOverwrite'),
 ].join('\n');
-const {escapeHTML, modeName, modeClass, locToLatLon, bearing, haversine, markDupes, getCountry, parseEDI, exportCSV, getLogHistory, setLogHistory, cleanOldLogs, formatLogTime, saveLogToStorage, clearStoredLog, loadStoredLog, updateResumeButtons, confirmOverwrite} =
-  new Function(blocks + '\nreturn {escapeHTML,modeName,modeClass,locToLatLon,bearing,haversine,markDupes,getCountry,parseEDI,exportCSV,getLogHistory,setLogHistory,cleanOldLogs,formatLogTime,saveLogToStorage,clearStoredLog,loadStoredLog,updateResumeButtons,confirmOverwrite}')();
+const {escapeHTML, modeName, modeClass, locToLatLon, bearing, haversine, markDupes, iaruDistance, qsoAbsMin, modeRGB, modeColor, jsonForScript, interactiveExportData, getCountry, parseEDI, exportCSV, getLogHistory, setLogHistory, cleanOldLogs, formatLogTime, saveLogToStorage, clearStoredLog, loadStoredLog, updateResumeButtons, confirmOverwrite} =
+  new Function(blocks + '\nreturn {escapeHTML,modeName,modeClass,locToLatLon,bearing,haversine,markDupes,iaruDistance,qsoAbsMin,modeRGB,modeColor,jsonForScript,interactiveExportData,getCountry,parseEDI,exportCSV,getLogHistory,setLogHistory,cleanOldLogs,formatLogTime,saveLogToStorage,clearStoredLog,loadStoredLog,updateResumeButtons,confirmOverwrite}')();
 
 // ── Test framework ──────────────────────────────────────────────
 let pass = 0, fail = 0;
@@ -106,18 +112,17 @@ assertEqual(escapeHTML('<img onerror=alert(1)>'), '&lt;img onerror=alert(1)&gt;'
 
 // ════════════════════════════════════════════
 group('modeName');
-assertEqual(modeName(1), 'SSB', 'mode 1 = SSB');
-assertEqual(modeName(2), 'CW',  'mode 2 = CW');
-assertEqual(modeName(3), 'FM',  'mode 3 = FM');
-assertEqual(modeName(0), '??',  'unknown mode = ??');
-assertEqual(modeName(9), '??',  'out-of-range = ??');
+['–','SSB','CW','SSB/CW','CW/SSB','AM','FM','MGM','SSTV','ATV'].forEach((n, m) =>
+  assertEqual(modeName(m), n, `EDI mode ${m} = ${n}`));
+assertEqual(modeName(10), '??', 'out-of-range = ??');
 
 // ════════════════════════════════════════════
 group('modeClass');
 assertEqual(modeClass(1), 'ssb', 'mode 1 = ssb');
 assertEqual(modeClass(2), 'cw',  'mode 2 = cw');
-assertEqual(modeClass(3), 'fm',  'mode 3 = fm');
-assertEqual(modeClass(0), 'ssb', 'unknown mode = ssb (fallback)');
+assertEqual(modeClass(6), 'fm',  'mode 6 = fm');
+assertEqual(modeClass(3), 'oth', 'cross-mode = oth');
+assertEqual(modeClass(0), 'oth', 'mode not stated = oth');
 
 // ════════════════════════════════════════════
 group('locToLatLon');
@@ -275,17 +280,18 @@ assertEqual(badDay.qsos.length, 0, 'invalid date (day 32) → QSO skipped');
 assertEqual(badDay.warnings[0].type, 'date', 'day 32 → warning type = "date"');
 
 // Invalid mode — warn but keep QSO (default SSB)
-const badMode = parseEDI('[QSORecords;1]\n210703;1000;DL1ABC;9;59;001;59;001;#;JO31NC;450\n');
-assertEqual(badMode.qsos.length, 1, 'invalid mode (9) → QSO kept with SSB default');
+const withMode = m => parseEDI(`[QSORecords;1]\n210703;1000;DL1ABC;${m};59;001;59;001;#;JO31NC;450\n`);
+const badMode = withMode('X');
+assertEqual(badMode.qsos.length, 1, 'invalid mode (X) → QSO kept with SSB default');
 assertEqual(badMode.qsos[0].mode, 1, 'invalid mode → mode defaults to SSB (1)');
 assertEqual(badMode.warnings.length, 1, 'invalid mode → 1 warning');
 assertEqual(badMode.warnings[0].type, 'mode', 'invalid mode → warning type = "mode"');
-assertEqual(badMode.warnings[0].raw, '9', 'invalid mode → warning carries raw value');
-
-// Mode 0 is also invalid
-const modeZero = parseEDI('[QSORecords;1]\n210703;1000;DL1ABC;0;59;001;59;001;#;JO31NC;450\n');
-assertEqual(modeZero.qsos[0].mode, 1, 'mode 0 → SSB default');
-assertEqual(modeZero.warnings[0].type, 'mode', 'mode 0 → warning type = "mode"');
+assertEqual(badMode.warnings[0].raw, 'X', 'invalid mode → warning carries raw value');
+assertEqual(withMode('12').warnings.length, 1, 'mode 12 → warning');
+for (const m of ['', '0', '3', '6', '9']) {
+  assertEqual(withMode(m).qsos[0].mode, Number(m), `mode "${m}" kept as ${Number(m)}`);
+  assertEqual(withMode(m).warnings.length, 0, `mode "${m}" → no warning`);
+}
 
 // Mixed: one valid, one bad date
 const mixed = '[QSORecords;2]\n210703;0900;S59DGO;1;59;001;59;001;#;JN75FO;50\n991399;1000;DL1ABC;1;59;001;59;001;#;JO31NC;450\n';
@@ -370,7 +376,7 @@ group('invalid count excludes dupes (no double-count)');
 // ════════════════════════════════════════════
 group('APP_VERSION & mapThemeColors');
 const vMatch = src.match(/const APP_VERSION\s*=\s*'([^']+)'/);
-assertEqual(vMatch ? vMatch[1] : null, '1.7', 'APP_VERSION constant is "1.7"');
+assertEqual(vMatch ? vMatch[1] : null, '1.8', 'APP_VERSION constant is "1.8"');
 
 const mapThemeSrc = extractFn(src, 'mapThemeColors');
 const {mapThemeColors: mtcDark}  = new Function(`let _theme='dark';\n${mapThemeSrc}\nreturn {mapThemeColors};`)();
@@ -573,6 +579,80 @@ group('v1.6 — storage helpers (mocked localStorage)');
     s.saveLogToStorage('EDI', 'test.edi');
     s.clearStoredLog();
     assertEqual(s.getLogHistory().length, 0, 'clearStoredLog: empties history'); }
+}
+
+// ════════════════════════════════════════════
+//  v1.8 — regression tests
+// ════════════════════════════════════════════
+group('v1.8 — IARU scoring (111.2 km per degree)');
+{
+  const home = locToLatLon('JN75FO');
+  assertClose(haversine(0, 0, 0, 1), 111.2, 1e-6, '1 degree of arc = 111.2 km');
+  assertEqual(iaruDistance(home, home), 1, 'same locator = 1 point');
+  assertEqual(iaruDistance(home, locToLatLon('JN45FH')), 470, 'IK1JUP JN45FH = 470 km');
+  assertEqual(iaruDistance(home, locToLatLon('JO71FU')), 696, 'exactly 695 km (6.25 deg on a meridian) = 696 points');
+  // The sample log was scored by a contest logger. DH2UAK is exactly 695 km away; the
+  // logger claimed 695 (floating-point noise), the rule gives 696. All others must match.
+  const log = parseEDI(fs.readFileSync(__dirname + '/S59DGOJulijsko2021.edi', 'utf8'));
+  log.qsos.forEach(q => { q.declared = q.dist; q.dist = iaruDistance(home, locToLatLon(q.wwl)); });
+  markDupes(log.qsos, 'call');
+  const valid = log.qsos.filter(q => !q.isDupe);
+  assertEqual(valid.filter(q => q.dist !== q.declared).map(q => q.call).join(), 'DH2UAK', 'sample log: all other QSOs match declared points');
+  assertEqual(valid.reduce((n, q) => n + q.dist, 0), Number(log.header.cqsop) + 1, 'sample log: total = CQSOP + 1 (DH2UAK)');
+}
+
+group('v1.8 — markDupes ignores QSOs without a valid locator');
+{
+  const qs = [{call:'DL1ABC',mode:1,dist:0},{call:'DL1ABC',mode:1,dist:393},{call:'DL1ABC',mode:1,dist:393},{call:'DL1ABC',mode:1,dist:0}];
+  markDupes(qs, 'call');
+  assertEqual(qs.map(q => q.isDupe).join(), 'false,false,true,true', 'bad first, good second → second counts');
+}
+
+group('v1.8 — parseEDI: time, case, remarks');
+{
+  const rec = (time, call, loc) => parseEDI(`[QSORecords;1]\n210703;${time};${call};1;59;001;59;001;;${loc};1;;;;`);
+  for (const bad of ['', '2400', '1260', '9', 'ABCD']) {
+    const r = rec(bad, 'DL1ABC', 'JN58SM');
+    assertEqual(r.qsos.length, 0, `time "${bad}" → QSO skipped`);
+    assertEqual(r.warnings[0].type, 'time', `time "${bad}" → time warning`);
+  }
+  assertEqual(rec('0000', 'DL1ABC', 'JN58SM').qsos.length, 1, 'time 0000 accepted');
+  assertEqual(rec('2359', 'DL1ABC', 'JN58SM').qsos.length, 1, 'time 2359 accepted');
+  const low = rec('1000', 'dl1abc', 'jn58sm').qsos[0];
+  assertEqual(low.call + ' ' + low.wwl, 'DL1ABC JN58SM', 'callsign and locator upper-cased');
+  const h = parseEDI('[REG1TEST;1]\nPWWLo=JN75FO\n[Remarks]\nPWWLo=JN00AA\n[note]\nPCall=X\n[QSORecords;0]').header;
+  assertEqual(h.pwwlo, 'JN75FO', 'Remarks cannot overwrite the header');
+  assertEqual(h.pcall, undefined, 'Remarks cannot add header fields');
+}
+
+group('v1.8 — qsoAbsMin: month and year boundaries');
+{
+  const at = (yy, mm, dd, hh) => qsoAbsMin({yy, mm, dd, hh, mi:0});
+  assertEqual(at(26,3,1,8) - at(26,2,28,14), 18*60, '28 Feb 14:00 → 1 Mar 08:00 = 18 h');
+  assertEqual(at(24,3,1,0) - at(24,2,28,0), 48*60, 'leap year: 28 Feb → 1 Mar = 48 h');
+  assertEqual(at(26,1,1,1) - at(25,12,31,22), 3*60, '31 Dec 22:00 → 1 Jan 01:00 = 3 h');
+}
+
+group('v1.8 — getCountry: DXCC entities');
+Object.entries({
+  GM4AA:'GM (SCO)', GW8AA:'GW (WAL)', GI4AA:'GI (NIR)', MM0AA:'GM (SCO)', '2W0AA':'GW (WAL)', '2E0AA':'G (GBR)', M0AA:'G (GBR)',
+  SA6AA:'SM (SWE)', SE5E:'SM (SWE)', SF6X:'SM (SWE)', SK7MW:'SM (SWE)', SN7L:'SP (POL)', SX1A:'SV (GRC)', SV9AA:'SV9 (CRE)', SV5AA:'SV5 (DOD)',
+  UB3AA:'UA (RUS)', UA3AA:'UA (RUS)', R3AA:'UA (RUS)', UA2FAA:'UA2 (KGD)', UT5AA:'UR (UKR)', EM1AA:'UR (UKR)', EV1AA:'EU (BLR)', EW1AA:'EU (BLR)',
+  TK5AA:'TK (COR)', IS0AA:'IS0 (SAR)', IT9AA:'I (ITA)', IK1JUP:'I (ITA)', EA6AA:'EA6 (BAL)', EA5AA:'EA (ESP)', OH0AA:'OH0 (ALA)', dl1abc:'DL (DEU)',
+}).forEach(([c, n]) => assertEqual(getCountry(c), n, `${c} = ${n}`));
+
+group('v1.8 — map mode colour');
+assertEqual(modeColor({6:2}), `rgb(${modeRGB(6)})`, 'FM-only square uses the FM colour');
+assertEqual(modeColor({2:1}), `rgb(${modeRGB(2)})`, 'CW-only square uses the CW colour');
+assert(modeColor({1:1, 2:1}) !== modeColor({3:1}), 'mixed square differs from cross-mode');
+
+group('v1.8 — interactive export: privacy and script safety');
+{
+  const out = interactiveExportData({header:{pcall:'S59DGO', pwwlo:'JN75FO', radr1:'Street 1', rphon:'123', rhbbs:'a@b'}, qsos:[], warnings:[]});
+  assertEqual(Object.keys(out.header).join(), 'pcall,pwwlo', 'address, phone and e-mail are dropped');
+  const evil = {call:'</script><script>x</script>'};
+  assert(!jsonForScript(evil).includes('<'), 'no raw < in embedded JSON');
+  assertEqual(JSON.parse(jsonForScript(evil)).call, evil.call, 'value survives a round trip');
 }
 
 // ════════════════════════════════════════════

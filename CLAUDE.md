@@ -17,9 +17,9 @@ Open `edi_analytics.html` directly in any modern browser. No build tools, no pac
 python3 -m http.server 8080
 ```
 
-External CDN dependencies (must be online to load):
-- **Chart.js 4.4.1** – `https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js`
-- **Google Fonts** – Space Mono + DM Sans
+Chart.js 4.4.1 is bundled inline. External dependencies:
+- **Google Fonts** – Space Mono + DM Sans (non-blocking, system fallback)
+- **Chart.js CDN** – only in the exported interactive HTML
 
 ## Architecture
 
@@ -33,13 +33,13 @@ File drop/pick → handleFile() → parseEDI() → render() → [charts + map + 
 LocalStorage → loadStoredLog(i) → parseEDI() → render()
 ```
 
-1. **`parseEDI(text)`** — splits on `[QSORecords` section; each semicolon-delimited line becomes a `qso` object `{call, mode, wwl, dist, hh, mi, dd, mm, yy, ...}`. Header key=value pairs go into `header{}`. Mode integers: 1=SSB, 2=CW, 3=FM.
+1. **`parseEDI(text)`** — splits on `[QSORecords` section; each semicolon-delimited line becomes a `qso` object `{call, mode, wwl, dist, hh, mi, dd, mm, yy, ...}`. Header key=value pairs go into `header{}`. Mode integers are EDI codes: 0/blank=not stated, 1=SSB, 2=CW, 3=SSB/CW, 4=CW/SSB, 5=AM, 6=FM, 7=RTTY/MGM, 8=SSTV, 9=ATV. Header lines are read only before the first section after `[REG1TEST;1]`, so `[Remarks]` text cannot overwrite them. Records with an invalid date or time are skipped with a warning.
 
 2. **`render(data)`** — called with `{header, qsos}`. Enriches QSOs with azimuth/distance from home locator (`header['pwwlo']`), sorts chronologically, calls `markDupes(qsos, _dupeMode)`, then builds all visualisations. Stores the last data in `_lastRenderData` so language switching can re-render without re-parsing. `valid = qsos.filter(q => q.dist > 0 && !q.isDupe)` — the base for all metrics and charts.
 
-3. **`markDupes(qsos, mode)`** — marks duplicate QSOs in chronological order. `mode='call'` (default): key is callsign only; `mode='call+mode'`: key is `call\x00mode`. Sets `q.isDupe = true` on all but the first occurrence. Must be called after chronological sort.
+3. **`markDupes(qsos, mode)`** — marks duplicate QSOs in chronological order. `mode='call'` (default): key is callsign only; `mode='call+mode'`: key is `call\x00mode`. Sets `q.isDupe = true` on all but the first occurrence with a valid locator. Must be called after chronological sort.
 
-4. **Locator math** — `locToLatLon(loc)` converts 6-char Maidenhead locator to lat/lon. `bearing()` and `haversine()` compute azimuth and great-circle distance. `haversine()` returns a raw float (no rounding); distance applied in `render()` as `Math.floor(rawDist) + 1` (IARU Region 1 formula).
+4. **Locator math** — `locToLatLon(loc)` converts 6-char Maidenhead locator to lat/lon. `bearing()` and `haversine()` compute azimuth and great-circle distance. `haversine()` returns a raw float (no rounding); `iaruDistance()` applies the IARU Region 1 formula (111.2 km per degree, truncate, +1; same locator = 1). There is no fallback home locator: without a valid `PWWLo` a warning is shown and distances are 0.
 
 4. **Country prefix table** — `PFX` array of `[RegExp, 'XX (COUNTRY)']` pairs, order-sensitive (more specific prefixes first, e.g. `HB0` before `HB`). `getCountry(call)` strips portable suffix before matching.
 
